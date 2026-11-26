@@ -1,0 +1,266 @@
+{
+  "slug": "chalk/chalk",
+  "fetched_at": "2026-11-26T13:02:32+00:00",
+  "meta": {
+    "full_name": "chalk/chalk",
+    "description": "🖍 Terminal string styling done right",
+    "homepage": "",
+    "topics": [
+      "ansi",
+      "ansi-escape-codes",
+      "chalk",
+      "cli",
+      "color",
+      "commandline",
+      "console",
+      "javascript",
+      "strip-ansi",
+      "terminal",
+      "terminal-emulators"
+    ],
+    "language": "JavaScript",
+    "stargazers_count": 23343,
+    "forks_count": 1562,
+    "open_issues_count": 1,
+    "subscribers_count": 143,
+    "created_at": "2013-08-03T00:20:12Z",
+    "pushed_at": "2026-10-22T21:24:45Z",
+    "archived": false,
+    "default_branch": "main",
+    "size": 1070
+  },
+  "license": "MIT",
+  "age_days": 4863,
+  "push_days": 34,
+  "notes": [],
+  "languages": {
+    "JavaScript": 33703
+  },
+  "tree": {
+    "files": 35,
+    "vendored_skipped": 0,
+    "truncated": false,
+    "top_dirs": [
+      [
+        "source",
+        9
+      ],
+      [
+        "test",
+        8
+      ],
+      [
+        ".github",
+        3
+      ],
+      [
+        "media",
+        3
+      ],
+      [
+        "examples",
+        2
+      ]
+    ],
+    "ext_files": [
+      [
+        ".js",
+        16
+      ],
+      [
+        "(no ext)",
+        5
+      ],
+      [
+        ".md",
+        4
+      ],
+      [
+        ".ts",
+        4
+      ],
+      [
+        ".yml",
+        2
+      ],
+      [
+        ".png",
+        2
+      ],
+      [
+        ".svg",
+        1
+      ],
+      [
+        ".json",
+        1
+      ]
+    ],
+    "ext_bytes": [
+      [
+        ".png",
+        266547
+      ],
+      [
+        ".svg",
+        73253
+      ],
+      [
+        ".js",
+        47333
+      ],
+      [
+        ".ts",
+        17861
+      ],
+      [
+        ".md",
+        17478
+      ],
+      [
+        ".json",
+        1753
+      ],
+      [
+        "(no ext)",
+        1374
+      ],
+      [
+        ".yml",
+        540
+      ]
+    ]
+  },
+  "flags": {
+    "tests": [
+      "test"
+    ],
+    "docs": [],
+    "ci": [
+      ".github/workflows/main.yml"
+    ],
+    "docker": [],
+    "manifests": [
+      "package.json"
+    ],
+    "license": [
+      "license"
+    ],
+    "examples": [
+      "examples"
+    ],
+    "changelog": [],
+    "contributing": [
+      "contributing.md"
+    ]
+  },
+  "manifests": [
+    {
+      "path": "package.json",
+      "bytes": 1753,
+      "deps": 9,
+      "scripts": {
+        "test": "xo && c8 node --test 'test/[!_]*.js' && tsc --noEmit --types node source/index.d.ts",
+        "bench": "node --experimental-bench --bench benchmark.js"
+      }
+    }
+  ],
+  "readme": {
+    "path": "readme.md",
+    "chars": 13885,
+    "headings": [
+      "Info",
+      "Highlights",
+      "Install",
+      "Usage",
+      "API",
+      "chalk.`<style>[.<style>...](string, [string...])`",
+      "chalk.level",
+      "supportsColor",
+      "chalkStderr and supportsColorStderr",
+      "modifierNames, foregroundColorNames, backgroundColorNames, underlineColorNames, and colorNames",
+      "Styles",
+      "Modifiers",
+      "Colors",
+      "Background colors",
+      "Underline colors",
+      "256 and Truecolor color support",
+      "Browser support",
+      "Windows",
+      "FAQ",
+      "Why not switch to a smaller coloring package?"
+    ],
+    "commands": [
+      "npm install chalk"
+    ],
+    "mentions_install": true,
+    "badges": 3
+  },
+  "activity": {
+    "release": {
+      "tag": "v6.0.1",
+      "days": 60,
+      "prerelease": false
+    },
+    "recent_commit_ratio": 0.2,
+    "last_commits": [
+      {
+        "date": "2026-09-27",
+        "msg": "6.0.1"
+      },
+      {
+        "date": "2026-09-27",
+        "msg": "Fix inconsistent coercion of two arguments"
+      },
+      {
+        "date": "2026-09-25",
+        "msg": "Meta tweaks"
+      },
+      {
+        "date": "2026-09-18",
+        "msg": "Meta tweaks"
+      },
+      {
+        "date": "2026-07-26",
+        "msg": "6.0.0"
+      },
+      {
+        "date": "2026-07-26",
+        "msg": "Improve performance"
+      },
+      {
+        "date": "2026-07-25",
+        "msg": "Add extended underline styles and underline colors (#689)"
+      },
+      {
+        "date": "2026-07-25",
+        "msg": "Fix: Treat a numeric `FORCE_COLOR` as an exact level (#688)"
+      },
+      {
+        "date": "2026-07-25",
+        "msg": "Require Node.js 22"
+      },
+      {
+        "date": "2026-07-25",
+        "msg": "Optimize 2-argument calls (#670)"
+      }
+    ],
+    "commit_authors_in_page": 4,
+    "contributors_listed": 67,
+    "top_contributor_share_pct": 55.6
+  },
+  "score": {
+    "value": 86,
+    "grade": "A",
+    "up": [
+      "有测试目录/测试文件",
+      "有 GitHub Actions 工作流",
+      "有许可证文件",
+      "近一年内有发布",
+      "贡献者 67+"
+    ],
+    "down": [
+      "近 90 天基本没有提交"
+    ]
+  }
+}

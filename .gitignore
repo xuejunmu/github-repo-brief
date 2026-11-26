@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.tmp/
+.repo-brief/
+.venv/
+venv/
+.DS_Store
