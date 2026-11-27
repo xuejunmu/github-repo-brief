@@ -13,9 +13,9 @@ repo_digest.py — 读懂一个 GitHub 仓库的底座。
     python repo_digest.py owner/repo --out .repo-brief/owner__repo
 
 登录（把限流从 60 次/小时提到 5000 次/小时，私有库也需要）:
-    python repo_digest.py login          # 交互式粘贴 token，不回显
-    python repo_digest.py status         # 看当前是否已登录、剩余配额
-    python repo_digest.py logout         # 删除本地保存的 token
+    python repo_digest.py login           # 弹浏览器 → 你复制 → 自动读剪贴板
+    python repo_digest.py status          # 看当前是否已登录、剩余配额
+    python repo_digest.py logout          # 删除本地保存的 token
 
 token 解析顺序：--token > GITHUB_TOKEN > GH_TOKEN > 本地登录 > gh CLI。
 只用标准库，无第三方依赖。
@@ -37,6 +37,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import webbrowser
 from collections import Counter
 from datetime import datetime, timezone
 
@@ -212,6 +213,44 @@ def resolve_token(explicit: str | None) -> tuple[str | None, str]:
     return None, "未登录"
 
 
+TOKEN_PAGE = "https://github.com/settings/tokens/new?description=github-repo-brief&scopes=public_repo"
+FINE_GRAINED_PAGE = "https://github.com/settings/personal-access-tokens/new"
+
+
+def open_token_page() -> None:
+    try:
+        webbrowser.open(TOKEN_PAGE, new=2)
+    except Exception:
+        pass  # 打不开就退化成把链接打印出来
+
+
+def clipboard_text() -> str | None:
+    """先试 tkinter，再退到 PowerShell 的 Get-Clipboard；都拿不到就返回 None。"""
+    try:
+        import tkinter
+
+        root = tkinter.Tk()
+        root.withdraw()
+        value = (root.clipboard_get() or "").strip()
+        root.destroy()
+        if value:
+            return value
+    except Exception:
+        pass
+    shell = shutil.which("pwsh") or shutil.which("powershell")
+    if not shell:
+        return None
+    try:
+        out = subprocess.run(
+            [shell, "-NoProfile", "-NonInteractive", "-Command",
+             "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard -Raw"],
+            capture_output=True, text=True, timeout=10,
+        )
+        return (out.stdout or "").strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def describe_quota(token: str | None) -> str:
     try:
         r = api_get("/rate_limit", token) or {}
@@ -228,15 +267,35 @@ def describe_quota(token: str | None) -> str:
 
 
 def cmd_login(args) -> int:
-    if args.token:
-        tok = args.token.strip()
-    elif not sys.stdin.isatty():
-        tok = sys.stdin.readline().strip()
-    else:
-        tok = getpass.getpass("粘贴 GitHub token（输入不回显，粘贴后回车）: ").strip()
+    tok = (args.token or "").strip()
+
+    # 1) 已经指明从剪贴板读
+    if not tok and args.from_clipboard:
+        tok = clipboard_text() or ""
+        if not tok:
+            print("剪贴板是空的。先在网页上点 token 旁边的“复制”，再重试。")
+            return 2
+
+    # 2) 交互模式：弹浏览器 → 提示复制 → 自动读剪贴板
+    if not tok:
+        if not sys.stdin.isatty():
+            tok = sys.stdin.readline().strip()
+        else:
+            if not args.no_browser:
+                open_token_page()
+                print("已打开 GitHub 创建 token 的页面（经典 token，已预填 public_repo 权限）。")
+                print(f"没弹出的话手动打开：{TOKEN_PAGE}")
+                print(f"想用更细粒度的 fine-grained token：{FINE_GRAINED_PAGE}")
+                print("")
+                input("生成后点“复制”，回到这里按回车（脚本会自动读剪贴板）… ")
+            tok = clipboard_text() or ""
+            if not tok:
+                tok = getpass.getpass("没读到剪贴板，手动粘贴（不回显）: ").strip()
+
     if not tok:
         print("没收到 token，已取消。")
         return 2
+
     if not args.no_check:
         try:
             r = api_get("/rate_limit", tok) or {}
@@ -246,10 +305,12 @@ def cmd_login(args) -> int:
         limit = ((r.get("resources") or {}).get("core") or {}).get("limit")
         if limit and limit < 1000:
             print(f"注意：这个 token 的配额只有 {limit}/小时，可能不是有效的 PAT。仍会保存。")
+
     path = save_token(tok)
     print(f"已保存：{path}")
     print(f"配额：{describe_quota(tok)}")
     print("之后直接跑：python scripts/repo_digest.py owner/repo")
+    print("提示：token 还留在剪贴板里，用完可以随手复制点别的覆盖掉。")
     return 0
 
 
@@ -667,6 +728,8 @@ def main() -> None:
     ap.add_argument("--token", help="GitHub token；也可用环境变量 GITHUB_TOKEN 或先执行 login")
     ap.add_argument("--quiet", action="store_true", help="不打印摘要")
     ap.add_argument("--no-check", action="store_true", help="login 时跳过在线校验，直接保存")
+    ap.add_argument("--from-clipboard", action="store_true", help="login 时直接从剪贴板取 token")
+    ap.add_argument("--no-browser", action="store_true", help="login 时不自动打开浏览器")
     args = ap.parse_args()
 
     if args.repo in ("login", "logout", "status"):

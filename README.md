@@ -37,10 +37,13 @@
 未登录时 GitHub 只给 **60 次/小时**，一个仓库约要 8–10 次请求，批量或大仓库很容易撞墙。登录后是 **5000 次/小时**，私有库也能读。
 
 ```powershell
-python scripts/repo_digest.py login     # 粘贴 token，输入不回显
+python scripts/repo_digest.py login     # 自动弹浏览器，你复制，脚本自己读剪贴板
 python scripts/repo_digest.py status    # 看是否已登录、剩余配额
 python scripts/repo_digest.py logout    # 删掉本地保存的 token
 ```
+
+`login` 会直接打开 GitHub 的 token 创建页（经典 token，已预填 `public_repo` 权限）：点 **Generate token** → 点 **复制** → 回到终端按回车，脚本从剪贴板取值、校验、保存。全程不用手打。
+不想弹浏览器就加 `--no-browser`；只想直接读剪贴板就 `login --from-clipboard`。
 
 token 怎么拿：GitHub → 头像 → Settings → Developer settings → Personal access tokens → Fine-grained tokens → 新建，Repository access 选 *Public repositories (read-only)* 就够；要读私有库才给对应仓库权限。
 

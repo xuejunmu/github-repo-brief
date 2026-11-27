@@ -31,6 +31,7 @@ description: 读懂一个 GitHub 仓库并给出可核对的判断：它是什�
    python scripts/repo_digest.py login
    ```
 
+   `login` 会自动打开 GitHub 的 token 创建页，用户点"复制"后按回车，脚本直接从剪贴板取值并校验，**不需要用户手打或把 token 发到对话里**。
    - **绝不要在对话里向用户索要 token 明文**，也不要把 token 写进任何文件、命令回显或提交内容。
    - 已登录（或环境变量 `GITHUB_TOKEN` / `gh auth token` 可用）时，脚本会自动使用，无需额外参数。
 
