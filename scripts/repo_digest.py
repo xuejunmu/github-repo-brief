@@ -11,8 +11,13 @@ repo_digest.py — 读懂一个 GitHub 仓库的底座。
 用法:
     python repo_digest.py https://github.com/chalk/chalk
     python repo_digest.py owner/repo --out .repo-brief/owner__repo
-    GITHUB_TOKEN=xxx python repo_digest.py owner/repo      # 私有库/提高限流
 
+登录（把限流从 60 次/小时提到 5000 次/小时，私有库也需要）:
+    python repo_digest.py login          # 交互式粘贴 token，不回显
+    python repo_digest.py status         # 看当前是否已登录、剩余配额
+    python repo_digest.py logout         # 删除本地保存的 token
+
+token 解析顺序：--token > GITHUB_TOKEN > GH_TOKEN > 本地登录 > gh CLI。
 只用标准库，无第三方依赖。
 """
 
@@ -20,11 +25,14 @@ from __future__ import annotations
 
 import argparse
 import base64
+import getpass
 import http.client
 import json
 import os
 import re
+import shutil
 import socket
+import subprocess
 import sys
 import time
 import urllib.error
@@ -119,10 +127,12 @@ def api_get(path: str, token: str | None, allow_404: bool = False, retries: int 
             if e.code in (403, 429):
                 die(
                     "被 GitHub 限流了（未登录每小时只有 60 次）。\n"
-                    "解决：设置环境变量 GITHUB_TOKEN=<你的 token> 再跑一次。\n"
+                    "解决（任选其一，推荐第一个）：\n"
+                    "  python scripts/repo_digest.py login    # 登录一次，之后 5000 次/小时\n"
+                    "  set GITHUB_TOKEN=<你的 token>          # 仅当前终端生效\n"
                     f"原始响应: {body}"
                 )
-            raise ApiError(f"GitHub 返回 {e.code}: {body}")
+            raise ApiError(f"GitHub 返回 {e.code}: {body}") if e.code != 401 else ApiError("token 无效或已过期（401）")
         except (urllib.error.URLError, socket.timeout, TimeoutError,
                 http.client.HTTPException, ConnectionError) as e:
             last_error = ApiError(f"网络中断: {e}")
@@ -137,6 +147,134 @@ def safe_get(path: str, token: str | None, default, allow_404: bool = True):
         return default if value is None else value
     except ApiError:
         return default
+
+
+# ---------------- 登录 / token ----------------
+
+def config_dir() -> str:
+    base = (
+        os.environ.get("APPDATA")
+        or os.environ.get("XDG_CONFIG_HOME")
+        or os.path.join(os.path.expanduser("~"), ".config")
+    )
+    return os.path.join(base, "github-repo-brief")
+
+
+def token_path() -> str:
+    return os.path.join(config_dir(), "token")
+
+
+def read_token_file() -> str | None:
+    try:
+        with open(token_path(), "r", encoding="utf-8") as fh:
+            value = fh.read().strip()
+        return value or None
+    except OSError:
+        return None
+
+
+def save_token(tok: str) -> str:
+    os.makedirs(config_dir(), exist_ok=True)
+    path = token_path()
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(tok.strip())
+    try:
+        os.chmod(path, 0o600)  # Windows 上是空操作，POSIX 上收紧权限
+    except OSError:
+        pass
+    return path
+
+
+def gh_cli_token() -> str | None:
+    exe = shutil.which("gh")
+    if not exe:
+        return None
+    try:
+        out = subprocess.run([exe, "auth", "token"], capture_output=True, text=True, timeout=8)
+        return (out.stdout or "").strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def resolve_token(explicit: str | None) -> tuple[str | None, str]:
+    if explicit:
+        return explicit.strip(), "--token 参数"
+    for env in ("GITHUB_TOKEN", "GH_TOKEN"):
+        val = os.environ.get(env)
+        if val and val.strip():
+            return val.strip(), f"环境变量 {env}"
+    saved = read_token_file()
+    if saved:
+        return saved, "本地登录"
+    cli = gh_cli_token()
+    if cli:
+        return cli, "gh CLI"
+    return None, "未登录"
+
+
+def describe_quota(token: str | None) -> str:
+    try:
+        r = api_get("/rate_limit", token) or {}
+    except ApiError as e:
+        return f"配额查询失败（{e}）"
+    core = (r.get("resources") or {}).get("core") or {}
+    reset = core.get("reset")
+    when = (
+        datetime.fromtimestamp(reset, timezone.utc).astimezone().strftime("%H:%M")
+        if reset
+        else "未知"
+    )
+    return f"剩余 {core.get('remaining', '?')}/{core.get('limit', '?')} 次，{when} 重置"
+
+
+def cmd_login(args) -> int:
+    if args.token:
+        tok = args.token.strip()
+    elif not sys.stdin.isatty():
+        tok = sys.stdin.readline().strip()
+    else:
+        tok = getpass.getpass("粘贴 GitHub token（输入不回显，粘贴后回车）: ").strip()
+    if not tok:
+        print("没收到 token，已取消。")
+        return 2
+    if not args.no_check:
+        try:
+            r = api_get("/rate_limit", tok) or {}
+        except ApiError as e:
+            print(f"token 校验失败：{e}\n没有保存。请确认复制完整、未过期、且类型是 Personal Access Token。")
+            return 1
+        limit = ((r.get("resources") or {}).get("core") or {}).get("limit")
+        if limit and limit < 1000:
+            print(f"注意：这个 token 的配额只有 {limit}/小时，可能不是有效的 PAT。仍会保存。")
+    path = save_token(tok)
+    print(f"已保存：{path}")
+    print(f"配额：{describe_quota(tok)}")
+    print("之后直接跑：python scripts/repo_digest.py owner/repo")
+    return 0
+
+
+def cmd_logout(_args) -> int:
+    path = token_path()
+    if os.path.exists(path):
+        os.remove(path)
+        print(f"已删除本地 token：{path}")
+    else:
+        print("本来就没有登录过。")
+    return 0
+
+
+def cmd_status(args) -> int:
+    tok, source = resolve_token(args.token)
+    print(f"登录来源：{source}")
+    if tok:
+        masked = f"{tok[:4]}…{tok[-2:]}" if len(tok) > 8 else "（过短，不显示）"
+        print(f"token：{masked}")
+    print(f"配额：{describe_quota(tok)}")
+    if not tok:
+        print("提示：大仓库或批量跑时，未登录很容易碰到 60 次/小时的上限。")
+        print("登录：python scripts/repo_digest.py login")
+    return 0
+
 
 
 
@@ -520,15 +658,25 @@ def render_digest(d: dict) -> str:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="把一个 GitHub 仓库变成一份可核对的资料包")
-    ap.add_argument("repo", help="https://github.com/owner/repo 或 owner/repo")
+    ap = argparse.ArgumentParser(
+        description="把一个 GitHub 仓库变成一份可核对的资料包",
+        epilog="登录相关：login / status / logout",
+    )
+    ap.add_argument("repo", nargs="?", help="https://github.com/owner/repo 或 owner/repo；或 login / status / logout")
     ap.add_argument("--out", help="输出目录（默认 .repo-brief/<owner>__<repo>）")
-    ap.add_argument("--token", help="GitHub token；也可用环境变量 GITHUB_TOKEN")
+    ap.add_argument("--token", help="GitHub token；也可用环境变量 GITHUB_TOKEN 或先执行 login")
     ap.add_argument("--quiet", action="store_true", help="不打印摘要")
+    ap.add_argument("--no-check", action="store_true", help="login 时跳过在线校验，直接保存")
     args = ap.parse_args()
 
+    if args.repo in ("login", "logout", "status"):
+        sys.exit({"login": cmd_login, "logout": cmd_logout, "status": cmd_status}[args.repo](args))
+    if not args.repo:
+        ap.print_help()
+        sys.exit(1)
+
     slug = parse_slug(args.repo)
-    token = args.token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    token, token_source = resolve_token(args.token)
     started = time.time()
     data = analyze(slug, token)
 
@@ -546,6 +694,7 @@ def main() -> None:
               f"{'已归档' if m.get('archived') else '活跃'}  |  粗评分 {data['score']['value']} ({data['score']['grade']})")
         print(f"语言 {len(data['languages'])} 种，文件 {data['tree']['files']} 个，"
               f"README 命令 {len(data['readme']['commands'])} 条，贡献者 {data['activity']['contributors_listed']} 位")
+        print(f"凭据: {token_source}")
         print(f"输出: {os.path.abspath(out)}  ({time.time() - started:.1f}s)")
 
 

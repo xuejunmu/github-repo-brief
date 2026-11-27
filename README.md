@@ -32,12 +32,25 @@
 
 ## 用法
 
+### 先登录（强烈推荐）
+
+未登录时 GitHub 只给 **60 次/小时**，一个仓库约要 8–10 次请求，批量或大仓库很容易撞墙。登录后是 **5000 次/小时**，私有库也能读。
+
+```powershell
+python scripts/repo_digest.py login     # 粘贴 token，输入不回显
+python scripts/repo_digest.py status    # 看是否已登录、剩余配额
+python scripts/repo_digest.py logout    # 删掉本地保存的 token
+```
+
+token 怎么拿：GitHub → 头像 → Settings → Developer settings → Personal access tokens → Fine-grained tokens → 新建，Repository access 选 *Public repositories (read-only)* 就够；要读私有库才给对应仓库权限。
+
+token 存在 `%APPDATA%\github-repo-brief\token`（macOS/Linux 为 `~/.config/github-repo-brief/token`），不会进仓库。脚本也认 `GITHUB_TOKEN` / `GH_TOKEN` 环境变量；装了 `gh` 还能直接用 `gh auth token`。
+
 ### 当命令行工具
 
 ```bash
 python scripts/repo_digest.py https://github.com/chalk/chalk
 python scripts/repo_digest.py owner/repo --out mydir
-GITHUB_TOKEN=ghp_xxx python scripts/repo_digest.py owner/repo   # 私有库 / 提高限流
 ```
 
 只需 Python 3.10+，无第三方依赖。输出 `digest.md` + `data.json`。
@@ -62,7 +75,7 @@ Agent 会按 `SKILL.md` 的流程跑脚本、读事实、写 brief，并按模�
 
 | 限制 | 说明 |
 |---|---|
-| 未登录限流 | 每小时 60 次，一个仓库约 10 次请求。设 `GITHUB_TOKEN` 可到 5000 |
+| 未登录限流 | 60 次/小时，一个仓库约 8–10 次请求。`login` 后是 5000 次/小时 |
 | 超大仓库文件树被截断 | GitHub 只返回前 10 万条；报告里会明确标注"清单不完整" |
 | 评分是结构分 | 只看测试/CI/发布/活跃度，不代表代码质量 |
 | 单一数据源 | 只用 GitHub API；不抓包管理器下载量、不查 CVE |

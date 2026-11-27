@@ -18,17 +18,33 @@ description: 读懂一个 GitHub 仓库并给出可核对的判断：它是什�
 ## 工作流（按顺序，不要跳步）
 
 1. **解析地址**。`https://github.com/owner/repo`、`git@github.com:owner/repo.git`、`owner/repo` 都接受。
-2. **抓取**：
+2. **检查登录（第一次必做）**：
+
+   ```bash
+   python scripts/repo_digest.py status
+   ```
+
+   未登录时 GitHub 只给 60 次/小时，一个仓库约 8–10 次请求，跑几个就会撞限流。
+   需要登录时，**让用户在本机终端自己执行**：
+
+   ```bash
+   python scripts/repo_digest.py login
+   ```
+
+   - **绝不要在对话里向用户索要 token 明文**，也不要把 token 写进任何文件、命令回显或提交内容。
+   - 已登录（或环境变量 `GITHUB_TOKEN` / `gh auth token` 可用）时，脚本会自动使用，无需额外参数。
+
+3. **抓取**：
 
    ```bash
    python scripts/repo_digest.py <仓库地址> --out .repo-brief/<owner>__<repo>
    ```
 
-   - 私有库，或遇到 `403` 限流：`GITHUB_TOKEN=<token> python scripts/repo_digest.py ...`
-   - 只有标准库依赖，无需 pip install。
-3. **读 digest**：先读 `digest.md`；需要精确数字（贡献者占比、依赖数、提交日期）再读 `data.json`。**不要跳过 digest 直接凭 README 感觉写结论。**
-4. **写 brief**：按下面的模板写 `brief.md`，中文。写完过一遍"自查清单"。
-5. **按需追加**：用户要"发到 GitHub / 写个仓库介绍"时，再输出"可发布 README"一节。
+   - 只有标准库依赖，无需 pip install；私有库靠登录后的 token 授权。
+   - 撞到 `403` 时脚本会直接提示去 `login`，按提示处理即可。
+4. **读 digest**：先读 `digest.md`；需要精确数字（贡献者占比、依赖数、提交日期）再读 `data.json`。**不要跳过 digest 直接凭 README 感觉写结论。**
+5. **写 brief**：按下面的模板写 `brief.md`，中文。写完过一遍"自查清单"。
+6. **按需追加**：用户要"发到 GitHub / 写个仓库介绍"时，再输出"可发布 README"一节。
 
 ## 写 brief 的硬规则
 
@@ -121,6 +137,7 @@ README 没说清的地方，明确写"README 未提供，需自己补：……"�
 ## 边界
 
 - 本技能**只读公开信息**，不改任何仓库、不提 PR、不写代码。
+- **不处理凭据**：不向用户索要 token，不读取、不回显、不保存 token 到输出或仓库文件。登录由用户在本机终端用 `login` 完成。
 - 不做代码质量审计（那是另一件事），只看"能不能用、值不值得用"。
 - 不做安全审计；发现依赖可疑只标注"未审计"，不下结论。
 
@@ -133,4 +150,4 @@ README 没说清的地方，明确写"README 未提供，需自己补：……"�
 | monorepo | 顶层目录当子项目，逐个一句话，别合成一句 |
 | 没有 README | 明确写"仓库无说明"，全部判断降级为"从代码反推" |
 | 仓库已 archived | 结论直接降到"不建议依赖"，并指出可迁移方向（若已知） |
-| 私有库 | 需要 `GITHUB_TOKEN`，并提醒不要把它写进任何提交文件 |
+| 私有库 | 需要先 `login`（或 `GITHUB_TOKEN`）；提醒用户 token 只存本机、别贴进对话和提交文件 |
